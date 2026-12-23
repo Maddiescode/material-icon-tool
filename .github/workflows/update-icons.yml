@@ -1,0 +1,37 @@
+name: Iconen bijwerken
+
+on:
+  schedule:
+    - cron: '41 5 * * 1' # elke maandag, 06:41 of 07:41 Nederlandse tijd
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['update_icons.py', '.github/workflows/update-icons.yml']
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install fonttools==4.67.0 brotli==1.2.1 skia-pathops==0.9.2
+      - run: python update_icons.py
+      - name: Opslaan en de pagina opnieuw online zetten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons.json legacy.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Iconen bijgewerkt"
+          git push
+          # A push made with this token does not rebuild the page by itself
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
